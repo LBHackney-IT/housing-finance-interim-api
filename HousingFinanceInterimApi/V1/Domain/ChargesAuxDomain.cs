@@ -1,5 +1,6 @@
 using System;
 using HousingFinanceInterimApi.JsonConverters;
+using HousingFinanceInterimApi.V1.Domain.Attributes;
 using Newtonsoft.Json;
 
 namespace HousingFinanceInterimApi.V1.Domain
@@ -163,6 +164,7 @@ namespace HousingFinanceInterimApi.V1.Domain
         [JsonProperty("Pest Control")]
         public decimal? DR4 { get; set; }
 
+        [OptionalSpreadsheetColumn]
         [JsonProperty("Risk Assessments")]
         public decimal? DR5 { get; set; }
     }

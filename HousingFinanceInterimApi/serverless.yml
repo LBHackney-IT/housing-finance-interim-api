@@ -377,6 +377,11 @@ stepFunctions:
             Resource:
               Fn::GetAtt: [ importDirectDebit, Arn ]
             Retry:
+              # A missing spreadsheet heading will never succeed on retry, so fail straight away.
+              # Retriers are matched in order; MaxAttempts 0 means "do not retry".
+              - ErrorEquals:
+                  - HousingFinanceInterimApi.V1.Exceptions.MissingSpreadsheetHeadingsException
+                MaxAttempts: 0
               - ErrorEquals:
                   - States.All
                 IntervalSeconds: 30

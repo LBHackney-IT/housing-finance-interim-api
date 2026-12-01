@@ -68,7 +68,7 @@ namespace HousingFinanceInterimApi.V1.UseCase
 
                         if (!chargesAux.Any())
                         {
-                            LoggingHandler.LogInfo($"No charges data to import. Sheet name: {sheetName}");
+                            LoggingHandler.LogInfo($"['{sheetName}'] No charges data to import");
                             continue;
                         }
 
@@ -95,16 +95,16 @@ namespace HousingFinanceInterimApi.V1.UseCase
         {
             try
             {
-                LoggingHandler.LogInfo($"Clear aux table");
+                LoggingHandler.LogInfo($"['{rentGroup}'] Clear aux table");
                 await _chargesGateway.ClearChargesAuxiliary().ConfigureAwait(false);
 
-                LoggingHandler.LogInfo($"Starting bulk insert");
+                LoggingHandler.LogInfo($"['{rentGroup}'] Starting bulk insert");
                 await _chargesGateway.CreateBulkAsync(chargesAux, rentGroup, year).ConfigureAwait(false);
 
-                LoggingHandler.LogInfo($"Starting merge charges");
+                LoggingHandler.LogInfo($"['{rentGroup}'] Starting merge charges");
                 await _chargesGateway.LoadCharges().ConfigureAwait(false);
 
-                LoggingHandler.LogInfo("File success");
+                LoggingHandler.LogInfo($"['{rentGroup}'] File success");
             }
             catch (Exception exc)
             {
@@ -112,7 +112,7 @@ namespace HousingFinanceInterimApi.V1.UseCase
 
                 await _batchLogErrorGateway.CreateAsync(batchId, ChargesLabel, $"Application error. Not possible to load charges").ConfigureAwait(false);
 
-                LoggingHandler.LogError($"{namespaceLabel} Application error");
+                LoggingHandler.LogError($"['{rentGroup}'] {namespaceLabel} Application error");
                 LoggingHandler.LogError(exc.ToString());
 
                 throw;

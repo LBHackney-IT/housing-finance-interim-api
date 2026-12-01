@@ -56,11 +56,11 @@ namespace HousingFinanceInterimApi.V1.UseCase
 
                 if (!directDebits.Any())
                 {
-                    LoggingHandler.LogInfo($"No direct debit data to import for {sheetName}");
+                    LoggingHandler.LogInfo($"['{sheetName}'] No direct debit data to import");
                     continue;
                 }
 
-                await HandleSpreadSheet(batch.Id, directDebits).ConfigureAwait(false);
+                await HandleSpreadSheet(batch.Id, directDebits, sheetName).ConfigureAwait(false);
             }
 
             await _batchLogGateway.SetToSuccessAsync(batch.Id).ConfigureAwait(false);
@@ -78,20 +78,20 @@ namespace HousingFinanceInterimApi.V1.UseCase
             return googleFileSettings.FirstOrDefault();
         }
 
-        private async Task HandleSpreadSheet(long batchId, IList<DirectDebitAuxDomain> directDebits)
+        private async Task HandleSpreadSheet(long batchId, IList<DirectDebitAuxDomain> directDebits, string sheetName)
         {
             try
             {
-                LoggingHandler.LogInfo($"Clear aux table");
+                LoggingHandler.LogInfo($"['{sheetName}'] Clear aux table");
                 await _directDebitGateway.ClearDirectDebitAuxiliary().ConfigureAwait(false);
 
-                LoggingHandler.LogInfo($"Starting bulk insert");
+                LoggingHandler.LogInfo($"['{sheetName}'] Starting bulk insert");
                 await _directDebitGateway.CreateBulkAsync(directDebits).ConfigureAwait(false);
 
-                LoggingHandler.LogInfo($"Starting merge direct debit");
+                LoggingHandler.LogInfo($"['{sheetName}'] Starting merge direct debit");
                 await _directDebitGateway.LoadDirectDebit(batchId).ConfigureAwait(false);
 
-                LoggingHandler.LogInfo("File success");
+                LoggingHandler.LogInfo($"['{sheetName}'] File success");
             }
             catch (Exception exc)
             {
@@ -99,7 +99,7 @@ namespace HousingFinanceInterimApi.V1.UseCase
 
                 await _batchLogErrorGateway.CreateAsync(batchId, "ERROR", $"Application error. Not possible to load direct debits").ConfigureAwait(false);
 
-                LoggingHandler.LogError($"{namespaceLabel} Application error");
+                LoggingHandler.LogError($"['{sheetName}'] {namespaceLabel} Application error");
                 LoggingHandler.LogError(exc.ToString());
 
                 throw;

@@ -63,8 +63,7 @@ namespace HousingFinanceInterimApi.V1.UseCase
                 if (tenancyAgreementAux == null || !tenancyAgreementAux.Any())
                 {
                     emptySheetNames.Add(sheetName.ToString());
-                    LoggingHandler.LogWarning(
-                        $"No tenancy agreement data to import. Sheet name: ({sheetName})");
+                    LoggingHandler.LogWarning($"['{sheetName}'] No tenancy agreement data to import");
                     LoggingHandler.LogInfo($"END sheet {sheetName}");
                     continue;
                 }
@@ -102,16 +101,16 @@ namespace HousingFinanceInterimApi.V1.UseCase
         {
             try
             {
-                LoggingHandler.LogInfo($"Clear aux table");
+                LoggingHandler.LogInfo($"['{rentGroup}'] Clear aux table");
                 await _tenancyAgreementGateway.ClearTenancyAgreementAuxiliary().ConfigureAwait(false);
 
-                LoggingHandler.LogInfo($"Starting bulk insert");
+                LoggingHandler.LogInfo($"['{rentGroup}'] Starting bulk insert");
                 await _tenancyAgreementGateway.CreateBulkAsync(tenancyAgreementAux, rentGroup).ConfigureAwait(false);
 
-                LoggingHandler.LogInfo($"Starting merge tenancy agreements");
+                LoggingHandler.LogInfo($"['{rentGroup}'] Starting merge tenancy agreements");
                 await _tenancyAgreementGateway.RefreshTenancyAgreement(batchId).ConfigureAwait(false);
 
-                LoggingHandler.LogInfo("File success");
+                LoggingHandler.LogInfo($"['{rentGroup}'] File success");
             }
             catch (Exception exc)
             {
@@ -119,7 +118,7 @@ namespace HousingFinanceInterimApi.V1.UseCase
 
                 await _batchLogErrorGateway.CreateAsync(batchId, _tenancyAgreementLabel, $"Application error. Not possible to load tenancy agreement").ConfigureAwait(false);
 
-                LoggingHandler.LogError($"{namespaceLabel} Application error");
+                LoggingHandler.LogError($"['{rentGroup}'] {namespaceLabel} Application error");
                 LoggingHandler.LogError(exc.ToString());
 
                 throw;

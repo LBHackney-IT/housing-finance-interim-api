@@ -1,4 +1,4 @@
-using Google.Apis.Download;
+﻿using Google.Apis.Download;
 using Google.Apis.Drive.v3;
 using Google.Apis.Drive.v3.Data;
 using Google.Apis.Services;
@@ -12,8 +12,11 @@ using System.Collections.Generic;
 using System.Dynamic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using Google.Apis.Upload;
+using HousingFinanceInterimApi.V1.Domain.Attributes;
+using HousingFinanceInterimApi.V1.Exceptions;
 using HousingFinanceInterimApi.V1.Handlers;
 using File = Google.Apis.Drive.v3.Data.File;
 using FileDescription = Google.Apis.Drive.v3.Data.File;
@@ -308,15 +311,37 @@ namespace HousingFinanceInterimApi.V1.Gateways
 
             if (values == null || !values.Any())
             {
-                LoggingHandler.LogInfo($"No data found. Spreadsheet id: {spreadSheetId}, sheet name: {sheetName}, sheet range: {sheetRange}");
+                LoggingHandler.LogInfo($"['{sheetName}'] No data found. Spreadsheet id: {spreadSheetId}, sheet name: {sheetName}, sheet range: {sheetRange}");
                 return null;
             }
-            LoggingHandler.LogInfo($"Rows {values.Count} found");
+            LoggingHandler.LogInfo($"['{sheetName}'] Rows {values.Count} found");
 
             // Get the headers
             IList<string> headers = values.First().Select(cell => cell.ToString()).ToList();
             IList<object> rowObjects = new List<object>();
-            LoggingHandler.LogInfo($"Writing row values to objects, {headers.Count} headers found");
+            LoggingHandler.LogInfo($"['{sheetName}'] Writing row values to objects, {headers.Count} headers found");
+
+            // Validate that every required heading declared on _TEntity via [JsonProperty] is present.
+            // Properties marked with [OptionalSpreadsheetColumn] are excluded from this check.
+            // Without this, a renamed column silently deserialises to null/default and the import
+            // carries on with bad data. Comparison is case-insensitive because that is how
+            // Json.NET matches property names when deserialising.
+            var missingHeadings = typeof(_TEntity)
+                .GetProperties()
+                .Where(p => p.GetCustomAttribute<OptionalSpreadsheetColumnAttribute>() == null)
+                .Select(p => p.GetCustomAttribute<JsonPropertyAttribute>())
+                .Where(attr => attr != null)
+                .Select(attr => attr.PropertyName)
+                .Where(h => !headers.Contains(h, StringComparer.OrdinalIgnoreCase))
+                .ToList();
+
+            if (missingHeadings.Count > 0)
+            {
+                var message = $"Spreadsheet '{sheetName}' is missing expected column headings: " +
+                              string.Join(", ", missingHeadings.Select(h => $"'{h}'"));
+                LoggingHandler.LogError($"['{sheetName}'] {message}");
+                throw new MissingSpreadsheetHeadingsException(message);
+            }
 
             // For each row of actual data
             foreach (var row in values.Skip(1))
@@ -350,7 +375,7 @@ namespace HousingFinanceInterimApi.V1.Gateways
 
             try
             {
-                LoggingHandler.LogInfo($"Writing values to objects and serializing");
+                LoggingHandler.LogInfo($"['{sheetName}'] Writing values to objects and serializing");
                 var entities = new List<_TEntity>();
                 bool hasErrors = false;
 
@@ -369,20 +394,20 @@ namespace HousingFinanceInterimApi.V1.Gateways
                     {
                         hasErrors = true;
                         int spreadsheetRowNumber = i + 2; // exclude header
-                        LoggingHandler.LogWarning($"Skip row: Failure parsing row {spreadsheetRowNumber}. Message: {exc.Message}");
+                        LoggingHandler.LogWarning($"['{sheetName}'] Skip row: Failure parsing row {spreadsheetRowNumber}. Message: {exc.Message}");
                     }
                 }
 
                 if (hasErrors)
                 {
-                    LoggingHandler.LogError("ALARM: Spreadsheet row parsing failed. Some rows were skipped.");
+                    LoggingHandler.LogError($"['{sheetName}'] ALARM: Spreadsheet row parsing failed. Some rows were skipped.");
                 }
 
                 return entities;
             }
             catch (Exception exc)
             {
-                LoggingHandler.LogInfo($"Failure writing values to objects and serializing");
+                LoggingHandler.LogInfo($"['{sheetName}'] Failure writing values to objects and serializing");
                 LoggingHandler.LogInfo(exc.ToString());
 
                 throw;
